@@ -349,3 +349,71 @@ def test_realtime_ingestion_chromadb_and_jina_embeddings(client: TestClient):
     finally:
         client.delete(f"/api/v1/claims/{claim_num}")
 
+
+def test_jwt_authentication_and_bcrypt_password_hashing(client: TestClient):
+    import uuid
+    from app.core.database import SessionLocal
+    from app.models.db_models import User
+
+    unique_email = f"test_{uuid.uuid4().hex[:8]}@claimscopilot.ai"
+    raw_password = "StrongPassword@2026"
+
+    # 1. Register user
+    r_reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Priya Menon",
+            "email": unique_email,
+            "password": raw_password,
+            "role": "CLAIMS_REVIEWER",
+            "organization": "Test TPA Desk",
+        },
+    )
+    assert r_reg.status_code == 201
+    reg_body = r_reg.json()
+    assert reg_body["token_type"] == "bearer"
+    assert len(reg_body["access_token"]) > 20
+    assert reg_body["user"]["email"] == unique_email
+
+    try:
+        # 2. Verify password is stored as bcrypt hash, never plaintext
+        db = SessionLocal()
+        try:
+            user_row = db.query(User).filter(User.email == unique_email).first()
+            assert user_row is not None
+            assert user_row.hashed_password != raw_password
+            assert user_row.hashed_password.startswith("$2")
+        finally:
+            db.close()
+
+        # 3. Verify /me requires valid JWT
+        assert client.get("/api/v1/auth/me").status_code == 401
+        r_me = client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {reg_body['access_token']}"},
+        )
+        assert r_me.status_code == 200
+        assert r_me.json()["email"] == unique_email
+
+        # 4. Login with wrong password fails, right password succeeds
+        r_bad = client.post(
+            "/api/v1/auth/login",
+            json={"email": unique_email, "password": "WrongPassword!"},
+        )
+        assert r_bad.status_code == 401
+
+        r_login = client.post(
+            "/api/v1/auth/login",
+            json={"email": unique_email, "password": raw_password},
+        )
+        assert r_login.status_code == 200
+        assert len(r_login.json()["access_token"]) > 20
+    finally:
+        db = SessionLocal()
+        try:
+            db.query(User).filter(User.email == unique_email).delete()
+            db.commit()
+        finally:
+            db.close()
+
+

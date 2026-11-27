@@ -27,6 +27,21 @@ def _uuid() -> str:
     return str(uuid.uuid4())
 
 
+class User(Base):
+    """Registered platform user with bcrypt-hashed password and role-based identity."""
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    full_name: Mapped[str] = mapped_column(String(128))
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    hashed_password: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(32), default="CLAIMS_REVIEWER")  # CLAIMS_REVIEWER | HOSPITAL_DESK | PATIENT | ADMIN
+    organization: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 class PolicyTemplate(Base):
     """Health insurance policy rules, waiting periods, sub-limits, exclusions, and network hospitals."""
 

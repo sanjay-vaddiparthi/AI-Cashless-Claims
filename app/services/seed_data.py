@@ -3,6 +3,7 @@
 from datetime import date, datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 
+from app.core.security import hash_password
 from app.models.db_models import (
     AuditLog,
     Claim,
@@ -10,11 +11,14 @@ from app.models.db_models import (
     ClinicalGuideline,
     PolicyTemplate,
     TariffBenchmark,
+    User,
 )
 
 
 def seed_reference_and_demo_data(db: Session) -> None:
-    """Idempotently populate reference tables and sample claims if empty."""
+    """Idempotently populate reference tables, demo users, and sample claims if empty."""
+    if db.query(User).count() == 0:
+        _seed_users(db)
     if db.query(PolicyTemplate).count() == 0:
         _seed_policies(db)
     if db.query(ClinicalGuideline).count() == 0:
@@ -24,6 +28,28 @@ def seed_reference_and_demo_data(db: Session) -> None:
     if db.query(Claim).count() == 0:
         _seed_demo_claims(db)
     db.commit()
+
+
+def _seed_users(db: Session) -> None:
+    users = [
+        User(
+            full_name="Dr. Meera Nair",
+            email="reviewer@claimscopilot.ai",
+            hashed_password=hash_password("Demo@1234"),
+            role="CLAIMS_REVIEWER",
+            organization="StarCare Health TPA Adjudication",
+            is_active=True,
+        ),
+        User(
+            full_name="Arjun Mehta",
+            email="hospital@apollodesk.in",
+            hashed_password=hash_password("Demo@1234"),
+            role="HOSPITAL_DESK",
+            organization="Apollo Specialty Hospital, Bengaluru",
+            is_active=True,
+        ),
+    ]
+    db.add_all(users)
 
 
 def _seed_policies(db: Session) -> None:

@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = "sqlite:///./claims_copilot.db"
 
+    # Authentication (JWT)
+    JWT_SECRET_KEY: str = "hexa-claims-copilot-super-secret-jwt-key-change-in-production-2026"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
+
     # Copilot Decision & Routing Thresholds
     AUTO_APPROVE_CONFIDENCE_THRESHOLD: float = 0.85
     HUMAN_REVIEW_CONFIDENCE_THRESHOLD: float = 0.78
